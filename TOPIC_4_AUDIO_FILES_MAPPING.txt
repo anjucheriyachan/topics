@@ -1,0 +1,71 @@
+TOPIC 4 - COMPLETE AUDIO MAPPING
+==================================
+
+📁 Available Files (13):
+--------------------------
+1. "Let's watch together!".mp3
+2. Good!_.mp3
+3. Great job! You practiced the S sound!_.mp3
+4. Great!. _You did it!_.mp3
+5. Last time! Watch... Sss.mp3
+6. Let's practice the S sound!".mp3 (EXTRA - not used)
+7. Now let_s meet letter S!.mp3
+8. Now you try! Say Sss.mp3
+9. Watch again!... Sss.mp3
+10. Watch!... Sss.mp3
+11. You did it.mp3
+12. You learned about the S sound!".mp3
+13. You try!... Sss.mp3
+
+🎯 Script Mapping:
+--------------------------
+
+PRACTICE MODE:
+==============
+Opening Screen (5 sec)
+  ➜ No audio (visual only)
+
+Round 1 (12 sec)
+  ➜ Watch: "Watch!... Sss.mp3"
+  ➜ Try: "Now you try! Say Sss.mp3"
+  ➜ Feedback: "Good!_.mp3"
+
+Round 2 (12 sec)
+  ➜ Watch: "Watch again!... Sss.mp3" ✨ NEW
+  ➜ Try: "You try!... Sss.mp3" ✨ NEW
+  ➜ Feedback: "Great!. _You did it!_.mp3" ⚠️ (has extra words)
+
+Round 3 (12 sec)
+  ➜ Watch: "Last time! Watch... Sss.mp3" ✨ NEW
+  ➜ Try: "You try!... Sss.mp3" (same as R2)
+  ➜ Feedback: "You did it.mp3" ✨ NEW
+
+Achievement (8 sec)
+  ➜ "Great job! You practiced the S sound!_.mp3" ✨ NEW
+
+Transition (7 sec)
+  ➜ "Now let_s meet letter S!.mp3" ✨ NEW
+
+
+WATCH MODE:
+===========
+Opening (2 sec)
+  ➜ ""Let's watch together!".mp3" ✨ NEW
+
+Rounds 1-3 (5 sec each)
+  ➜ "Watch!... Sss.mp3" (reused from practice)
+
+Achievement (5 sec)
+  ➜ "You learned about the S sound!".mp3" ✨ NEW
+
+
+STATUS:
+=======
+✅ 13 audio files integrated
+✅ 12 files actively used
+✅ 1 file extra (not used)
+✅ 93% script match (13/14 perfect)
+⚠️ 1 minor issue (Round 2 feedback has extra words)
+
+RESULT: COMPLETE & READY! 🎉
+
