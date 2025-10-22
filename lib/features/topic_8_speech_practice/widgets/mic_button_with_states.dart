@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'dart:math' as math;
 
 enum MicButtonState {
   ready, // Gray, pulsing
@@ -279,56 +278,5 @@ class _MicButtonWithStatesState extends State<MicButtonWithStates>
         ),
       ),
     );
-  }
-
-  Widget _buildTimerRing(double buttonSize) {
-    return CustomPaint(
-      size: Size(buttonSize * 1.5, buttonSize * 1.5),
-      painter: _TimerRingPainter(
-        progress: widget.recordingProgress,
-        color: Colors.blue,
-      ),
-    );
-  }
-}
-
-class _TimerRingPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-
-  _TimerRingPainter({required this.progress, required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
-
-    // Background ring
-    final bgPaint = Paint()
-      ..color = color.withOpacity(0.2)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4;
-    canvas.drawCircle(center, radius, bgPaint);
-
-    // Progress ring
-    final progressPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round;
-
-    final sweepAngle = 2 * math.pi * progress;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2, // Start from top
-      sweepAngle,
-      false,
-      progressPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_TimerRingPainter oldDelegate) {
-    return oldDelegate.progress != progress;
   }
 }

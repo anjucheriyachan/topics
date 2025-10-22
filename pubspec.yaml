@@ -46,6 +46,8 @@ dependencies:
   
   # UI dependencies
   flutter_svg: ^2.0.10+1
+  dio: ^5.4.0
+  http_parser: ^4.0.2
 
 dev_dependencies:
   flutter_test:

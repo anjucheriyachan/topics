@@ -12,6 +12,12 @@ class ResultScreen extends StatelessWidget {
     final state = context.watch<SpeechPracticeBloc>().state;
     final screenHeight = MediaQuery.of(context).size.height;
     final isSmallScreen = screenHeight < 700;
+
+    // Safety check - don't render if we're beyond the star list
+    if (state.currentWordIndex >= state.stars.length) {
+      return const SizedBox.shrink();
+    }
+
     final isGold = state.stars[state.currentWordIndex] == StarType.gold;
 
     return Column(

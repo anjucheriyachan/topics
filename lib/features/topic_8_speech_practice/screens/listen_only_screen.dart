@@ -4,6 +4,7 @@ import 'package:audioplayers/audioplayers.dart';
 import '../bloc/speech_practice_bloc.dart';
 import '../models/speech_practice_event.dart';
 import '../models/speech_practice_state.dart';
+import '../widgets/apty_circle_widget.dart';
 import '../../../shared/widgets/topic_list_screen.dart';
 
 class ListenOnlyScreen extends StatefulWidget {
@@ -89,9 +90,12 @@ class _ListenOnlyScreenState extends State<ListenOnlyScreen>
     debugPrint('🎵 ListenOnly: Playing word "$wordName"');
 
     try {
-      // Play word audio once
+      // Play word audio once (Audio #4, #5, or #6: "Sun!", "Snake!", "Sand!")
+      // Capitalize first letter only (Sun.mp3, Snake.mp3, Sand.mp3)
+      final wordNameCapitalized =
+          wordName[0].toUpperCase() + wordName.substring(1).toLowerCase();
       await _audioPlayer.play(
-        AssetSource('sounds/topic_8/word_intros/say_$wordName.mp3'),
+        AssetSource('sounds/topic_8/word_intros/$wordNameCapitalized.mp3'),
       );
 
       // Wait for audio to complete (approximately 1.5 seconds)
@@ -160,18 +164,22 @@ class _ListenOnlyScreenState extends State<ListenOnlyScreen>
       },
       child: BlocBuilder<SpeechPracticeBloc, SpeechPracticeState>(
         builder: (context, state) {
+          // Safety check - don't render if we're beyond the word list
+          if (state.currentWordIndex >= state.words.length) {
+            return const SizedBox.shrink();
+          }
+
           final currentWord = state.currentWord;
 
           return Column(
             children: [
-              // Header with back button
+              // Header with back button and Apty circle
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 4,
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton(
                       icon: const Icon(Icons.arrow_back_ios, size: 20),
@@ -187,6 +195,9 @@ class _ListenOnlyScreenState extends State<ListenOnlyScreen>
                         );
                       },
                     ),
+                    const SizedBox(width: 8),
+                    // Apty Circle - Right side of back button
+                    ApTYCircleWidget(state: ApTYState.headphones, size: 50),
                   ],
                 ),
               ),

@@ -1,6 +1,6 @@
 import 'word_model.dart';
 
-enum StarType { empty, gold, green, blue }
+enum StarType { empty, gold, green, blue, red }
 
 enum GamePhase {
   parentTip,
@@ -46,7 +46,14 @@ class SpeechPracticeState {
     this.isListenOnlyMode = false,
   });
 
-  WordModel get currentWord => words[currentWordIndex];
+  WordModel get currentWord {
+    // Safety check to prevent index out of bounds
+    if (currentWordIndex >= words.length) {
+      return words.last;
+    }
+    return words[currentWordIndex];
+  }
+
   int get starsEarned => stars.where((s) => s != StarType.empty).length;
   bool get allWordsComplete => currentWordIndex >= words.length;
 
@@ -89,7 +96,7 @@ class SpeechPracticeState {
     return SpeechPracticeState(
       phase: GamePhase.parentTip,
       currentWordIndex: 0,
-      stars: List.filled(4, StarType.empty),
+      stars: List.filled(words.length, StarType.empty),
       isRecording: false,
       hasSoundDetected: false,
       words: words,

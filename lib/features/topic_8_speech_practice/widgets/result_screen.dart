@@ -10,6 +10,12 @@ class ResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<SpeechPracticeBloc>().state;
+
+    // Safety check - don't render if we're beyond the star list
+    if (state.currentWordIndex >= state.stars.length) {
+      return const SizedBox.shrink();
+    }
+
     final isGold = state.stars[state.currentWordIndex] == StarType.gold;
 
     return Column(

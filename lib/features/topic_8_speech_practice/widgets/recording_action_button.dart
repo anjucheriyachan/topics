@@ -20,7 +20,6 @@ class RecordingActionButton extends StatelessWidget {
 
     final buttonSize = screenWidth * 0.2;
     final iconSize = buttonSize * 0.47;
-    final endGlowRadius = buttonSize * 1.4;
 
     final handSize = buttonSize * 0.6;
     final handBottom = buttonSize * 0.7;

@@ -52,6 +52,14 @@ class _ApTYCircleWidgetState extends State<ApTYCircleWidget>
           decoration: BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
+            // boxShadow: [
+            //   BoxShadow(
+            //     color: Colors.black.withOpacity(0.15),
+            //     blurRadius: 8,
+            //     spreadRadius: 1,
+            //     offset: const Offset(0, 2),
+            //   ),
+            // ],
           ),
           child: Center(child: _buildApTYFace()),
         );
@@ -59,52 +67,46 @@ class _ApTYCircleWidgetState extends State<ApTYCircleWidget>
     );
   }
 
-  Color _getShadowColor() {
-    switch (widget.state) {
-      case ApTYState.excited:
-        return const Color(0xFFFFD700); // Gold
-      case ApTYState.listening:
-        return const Color(0xFF42A5F5); // Blue
-      case ApTYState.concerned:
-        return Colors.red;
-      case ApTYState.encouraging:
-        return const Color(0xFFFFC107); // Yellow
-      case ApTYState.thinking:
-        return Colors.orange;
-      default:
-        return const Color(0xFFB93A14);
-    }
-  }
-
   Widget _buildApTYFace() {
+    final emojiSize = widget.size * 0.6; // Scale emoji to circle size
+
     switch (widget.state) {
       case ApTYState.neutral:
-        return const Text('😊', style: TextStyle(fontSize: 30));
+        // Show smiling emoji
+        return Text('😊', style: TextStyle(fontSize: emojiSize));
+
       case ApTYState.listening:
         return Transform.translate(
-          offset: Offset(-3 * _animationController.value, 0),
-          child: const Text('👂', style: TextStyle(fontSize: 30)),
+          offset: Offset(-2 * _animationController.value, 0),
+          child: Text('👂', style: TextStyle(fontSize: emojiSize)),
         );
+
       case ApTYState.thinking:
-        return const Text('🤔', style: TextStyle(fontSize: 30));
+        return Text('🤔', style: TextStyle(fontSize: emojiSize));
+
       case ApTYState.excited:
         return Transform.translate(
-          offset: Offset(0, -5 * _animationController.value),
-          child: const Text('🎉', style: TextStyle(fontSize: 30)),
+          offset: Offset(0, -3 * _animationController.value),
+          child: Text('🎉', style: TextStyle(fontSize: emojiSize)),
         );
+
       case ApTYState.encouraging:
-        return const Text('👍', style: TextStyle(fontSize: 30));
+        return Text('👍', style: TextStyle(fontSize: emojiSize));
+
       case ApTYState.teaching:
-        return const Text('👉', style: TextStyle(fontSize: 30));
+        return Text('👉', style: TextStyle(fontSize: emojiSize));
+
       case ApTYState.concerned:
-        return const Text('😟', style: TextStyle(fontSize: 30));
+        return Text('😟', style: TextStyle(fontSize: emojiSize));
+
       case ApTYState.beckoning:
         return Transform.translate(
-          offset: Offset(3 * _animationController.value, 0),
-          child: const Text('💪', style: TextStyle(fontSize: 30)),
+          offset: Offset(2 * _animationController.value, 0),
+          child: Text('💪', style: TextStyle(fontSize: emojiSize)),
         );
+
       case ApTYState.headphones:
-        return const Text('🎧', style: TextStyle(fontSize: 30));
+        return Text('🎧', style: TextStyle(fontSize: emojiSize));
     }
   }
 }

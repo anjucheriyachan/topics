@@ -13,6 +13,11 @@ class RecordingScreen extends StatelessWidget {
     final screenHeight = MediaQuery.of(context).size.height;
     final isSmallScreen = screenHeight < 700;
 
+    // Safety check - don't render if we're beyond the word list
+    if (state.currentWordIndex >= state.words.length) {
+      return const SizedBox.shrink();
+    }
+
     return Column(
       children: [
         // Header with back button

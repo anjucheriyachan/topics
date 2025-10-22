@@ -1,20 +1,27 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:io';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../models/speech_practice_event.dart';
 import '../models/speech_practice_state.dart';
+import '../models/stt_mode.dart';
+import '../repositories/stt_repository.dart';
+import './STT/STTBloc/sttbloc_bloc.dart';
 
 class SpeechPracticeBloc
     extends Bloc<SpeechPracticeEvent, SpeechPracticeState> {
   final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _audioPlayer = AudioPlayer();
+  final STTBloc sttBloc;
   Timer? _recordingTimer;
   StreamSubscription? _amplitudeSubscription;
+  StreamSubscription? _sttSubscription;
+  String? _recordedAudioPath;
 
-  SpeechPracticeBloc() : super(SpeechPracticeState.initial()) {
+  SpeechPracticeBloc({required this.sttBloc})
+    : super(SpeechPracticeState.initial()) {
     on<StartSpeakingModeEvent>(_onStartSpeakingMode);
     on<StartListenModeEvent>(_onStartListenMode);
     on<StartWordPracticeEvent>(_onStartWordPractice);
@@ -33,6 +40,7 @@ class SpeechPracticeBloc
   Future<void> close() {
     _recordingTimer?.cancel();
     _amplitudeSubscription?.cancel();
+    _sttSubscription?.cancel();
     _recorder.dispose();
     _audioPlayer.dispose();
     return super.close();
@@ -127,11 +135,11 @@ class SpeechPracticeBloc
     try {
       if (await _recorder.hasPermission()) {
         final dir = await getApplicationDocumentsDirectory();
-        final path = '${dir.path}/speech_practice_recording.m4a';
+        _recordedAudioPath = '${dir.path}/speech_practice_recording.m4a';
 
         await _recorder.start(
           const RecordConfig(encoder: AudioEncoder.aacLc),
-          path: path,
+          path: _recordedAudioPath!,
         );
 
         // Start continuous sound monitoring throughout the entire recording
@@ -221,110 +229,117 @@ class SpeechPracticeBloc
     return v.clamp(-160.0, 0.0);
   }
 
-  // Simulate speech recognition with ESL-optimized logic
-  // In production, this would integrate with SpeechSuper or Google Speech-to-Text API
-  _RecognitionResult _simulateRecognition(String targetWord) {
-    final random = Random();
-    final confidence = random.nextDouble();
+  // Evaluate speech using STTBloc
+  Future<void> _evaluateWithSTT(
+    String targetWord,
+    Emitter<SpeechPracticeState> emit,
+  ) async {
+    if (_recordedAudioPath == null) {
+      print('❌ No recorded audio path available');
+      return;
+    }
 
-    // Simulate recognized text with ESL variations
-    final simulatedRecognitions = _getESLVariations(targetWord);
-    final recognizedText =
-        simulatedRecognitions[random.nextInt(simulatedRecognitions.length)];
+    final audioFile = File(_recordedAudioPath!);
+    if (!await audioFile.exists()) {
+      print('❌ Audio file does not exist at path: $_recordedAudioPath');
+      return;
+    }
 
-    // Use ESL-optimized evaluation
-    final quality = _evaluateWordESL(targetWord, recognizedText, confidence);
+    print('🎯 Evaluating audio with STT: ${audioFile.path}');
 
-    return _RecognitionResult(quality: quality, confidence: confidence);
+    // Reset STT bloc before starting
+    sttBloc.add(STTReset());
+
+    // Submit to STT bloc for evaluation
+    sttBloc.add(
+      STTSubmit(
+        mode: SttMode.wordConfidence,
+        audioFile: audioFile,
+        target: targetWord.toLowerCase(),
+        passThreshold: 70.0, // 70% threshold for word confidence
+      ),
+    );
+
+    // Listen for STT results
+    _sttSubscription?.cancel();
+    _sttSubscription = sttBloc.stream.listen((sttState) {
+      if (sttState is STTSuccess) {
+        print(
+          '✅ STT Success: confidence=${sttState.confidencePercentage}%, isPass=${sttState.isPass}, detected="${sttState.detectedText}"',
+        );
+
+        // Map STT result to RecognitionQuality
+        final quality = _mapSTTToQuality(
+          targetWord: targetWord,
+          detectedText: sttState.detectedText,
+          confidence: sttState.confidencePercentage,
+          isPass: sttState.isPass,
+        );
+
+        // Dispatch the process event with the result
+        add(
+          ProcessSpeechEvent(
+            soundDetected: true,
+            recognitionQuality: quality,
+            confidence: sttState.confidencePercentage / 100.0,
+          ),
+        );
+      } else if (sttState is STTFailure) {
+        print('❌ STT Failure: ${sttState.message}');
+        // Treat as green (same letter) on error
+        add(
+          ProcessSpeechEvent(
+            soundDetected: true,
+            recognitionQuality: RecognitionQuality.green,
+            confidence: 0.5,
+          ),
+        );
+      }
+    });
   }
 
-  // Get ESL variations for a word (common mispronunciations)
-  List<String> _getESLVariations(String targetWord) {
-    switch (targetWord.toLowerCase()) {
-      case 'sun':
-        return ['sun', 'suhn', 'san', 'sahn', 'suh-n', 'son'];
-      case 'snake':
-        return ['snake', 'snayk', 'sinake', 'esnake', 'senake', 'snek', 'sneh'];
-      case 'sand':
-        return ['sand', 'sahnd', 'saand', 'send', 'sandt', 'sen'];
-      default:
-        return [targetWord];
-    }
-  }
+  // Map STT results to RecognitionQuality with ESL-optimized logic
+  RecognitionQuality _mapSTTToQuality({
+    required String targetWord,
+    required String detectedText,
+    required double confidence,
+    required bool isPass,
+  }) {
+    final target = targetWord.toLowerCase();
+    final detected = detectedText
+        .toLowerCase()
+        .replaceAll(RegExp(r'[.,!?]'), '')
+        .trim();
 
-  // ESL-optimized evaluation function
-  RecognitionQuality _evaluateWordESL(
-    String target,
-    String recognized,
-    double confidence,
-  ) {
-    target = target.toLowerCase();
-    recognized = recognized.toLowerCase();
+    print(
+      '📊 Mapping STT result: target="$target", detected="$detected", confidence=$confidence%, isPass=$isPass',
+    );
 
-    // Check if recognized text starts with 's' sound
-    final hasS = recognized.startsWith(RegExp(r's|sh|th'));
+    // Check if detected word matches target (case-insensitive, ignore punctuation)
+    final isWordMatch = detected == target;
 
-    // GOLD Tier - Strong match (50%+ confidence)
-    if (confidence >= 0.50) {
-      // Direct match or close ESL variation
-      if (_fuzzyMatch(target, recognized) >= 0.60) {
-        return RecognitionQuality.gold;
-      }
+    // Get first letter of detected word
+    final detectedFirstLetter = detected.isNotEmpty ? detected[0] : '';
+    final targetFirstLetter = target.isNotEmpty ? target[0] : '';
+
+    // GOLD: High confidence (70%+) OR word matches target
+    if (confidence >= 70.0 || isWordMatch) {
+      print(
+        '⭐ GOLD: ${isWordMatch ? "Word match" : "High confidence ($confidence%)"} detected!',
+      );
+      return RecognitionQuality.gold;
     }
 
-    // ESL-specific patterns for GOLD (even with lower confidence)
-    if (target == 'sun') {
-      // Accept common ESL variations: "Sun", "Suhn", "San", "Sahn"
-      if (RegExp(r'^s[uʌaɔ][hn]?$').hasMatch(recognized) &&
-          confidence >= 0.40) {
-        return RecognitionQuality.gold;
-      }
-    }
-
-    if (target == 'snake') {
-      // Accept: "Snake", "Sinake", "Esnake", "Snek"
-      if (RegExp(r'^(si|se|es)?n[aeiæ][kgq]$').hasMatch(recognized) && hasS) {
-        return RecognitionQuality.gold;
-      }
-    }
-
-    if (target == 'sand') {
-      // Accept: "Sand", "Saand", "Send", "Sandt"
-      if (RegExp(r'^s[aæɑ][nmŋ][dtðṭ]?$').hasMatch(recognized) &&
-          confidence >= 0.40) {
-        return RecognitionQuality.gold;
-      }
-    }
-
-    // GREEN Tier - Unclear (has S sound but unclear)
-    if (hasS && confidence >= 0.20) {
+    // GREEN: Detected word starts with same letter as target (S)
+    if (detectedFirstLetter == targetFirstLetter &&
+        detectedFirstLetter.isNotEmpty) {
+      print('🟢 GREEN: Word starts with same letter "$detectedFirstLetter"');
       return RecognitionQuality.green;
     }
 
-    // BLUE Tier - Different Word (spoke clearly but different word)
-    if (confidence >= 0.30 && !hasS) {
-      return RecognitionQuality.blue;
-    }
-
-    // Default to GREEN (benefit of doubt)
-    return RecognitionQuality.green;
-  }
-
-  // Fuzzy string matching (Levenshtein-like)
-  double _fuzzyMatch(String s1, String s2) {
-    if (s1 == s2) return 1.0;
-
-    final maxLen = s1.length > s2.length ? s1.length : s2.length;
-    if (maxLen == 0) return 1.0;
-
-    int distance = 0;
-    for (int i = 0; i < maxLen; i++) {
-      if (i >= s1.length || i >= s2.length || s1[i] != s2[i]) {
-        distance++;
-      }
-    }
-
-    return 1.0 - (distance / maxLen);
+    // BLUE: Totally different word (different first letter)
+    print('🔵 BLUE: Different word detected');
+    return RecognitionQuality.blue;
   }
 
   Future<void> _onStopRecording(
@@ -362,20 +377,8 @@ class SpeechPracticeBloc
         ),
       );
 
-      // Simulate processing delay
-      await Future.delayed(const Duration(seconds: 1));
-
-      // Determine recognition quality using simulated ESL-aware logic
-      // In production, this would call actual speech recognition API
-      final recognitionResult = _simulateRecognition(state.currentWord.word);
-
-      add(
-        ProcessSpeechEvent(
-          soundDetected: true,
-          recognitionQuality: recognitionResult.quality,
-          confidence: recognitionResult.confidence,
-        ),
-      );
+      // Use STT bloc for actual speech evaluation
+      await _evaluateWithSTT(state.currentWord.word, emit);
     } else {
       // No sound detected - increment attempt count
       final newAttemptCount = state.attemptCount + 1;
@@ -389,8 +392,8 @@ class SpeechPracticeBloc
         ),
       );
 
-      // Play "try again" audio (boop sound using oops.wav)
-      await _playAudioFromRoot('sounds/oops.wav', durationMs: 500);
+      // Play Audio #12: Gentle boop (no sound detected)
+      await _playAudioFromRoot('sounds/oops.wav', durationMs: 300);
 
       // Wait brief moment to show feedback
       await Future.delayed(const Duration(milliseconds: 500));
@@ -400,30 +403,30 @@ class SpeechPracticeBloc
         // Max attempts reached - switch to Listen Mode for this word
         emit(state.copyWith(feedbackText: "That's okay! Let's listen! 👂"));
 
-        // Play "You tried!" audio
+        // Play Audio #8: "You tried!" (using good_try.mp3 for now)
         await _playAudio('fail/good_try.mp3', durationMs: 800);
 
         await Future.delayed(const Duration(milliseconds: 500));
 
-        // Play the word audio clearly (e.g., "Sun!")
-        final wordNameLower = state.currentWord.word.toLowerCase();
+        // Play the word audio clearly (Audio #4, #5, or #6: "Sun!", "Snake!", "Sand!")
+        // Capitalize first letter only (Sun.mp3, Snake.mp3, Sand.mp3)
+        final word = state.currentWord.word;
+        final wordCapitalized =
+            word[0].toUpperCase() + word.substring(1).toLowerCase();
         try {
-          await _playAudio(
-            'word_intros/say_$wordNameLower.mp3',
-            durationMs: 600,
-          );
+          await _playAudio('word_intros/$wordCapitalized.mp3', durationMs: 600);
         } catch (e) {
-          print('Word audio not found: $wordNameLower');
+          print('Word audio not found: $wordCapitalized');
         }
 
-        // Award BLUE star for participation
+        // Award RED star for 2 silence trials
         final updatedStars = List<StarType>.from(state.stars);
-        updatedStars[state.currentWordIndex] = StarType.blue;
+        updatedStars[state.currentWordIndex] = StarType.red;
 
         emit(
           state.copyWith(
             stars: updatedStars,
-            recognitionQuality: RecognitionQuality.blue,
+            recognitionQuality: RecognitionQuality.none,
             feedbackText: "Let's keep going!",
           ),
         );
@@ -449,7 +452,7 @@ class SpeechPracticeBloc
 
     switch (event.recognitionQuality) {
       case RecognitionQuality.gold:
-        // GOLD star - word recognized (50%+ confidence)
+        // GOLD star - high confidence or word match
         updatedStars[state.currentWordIndex] = StarType.gold;
         emit(
           state.copyWith(
@@ -460,44 +463,40 @@ class SpeechPracticeBloc
           ),
         );
 
-        // Play feedback audio: "Great!" (or use existing success audio)
-        final wordNameLower = wordName.toLowerCase();
-        // Try to play word-specific audio, fallback to generic
+        // Play feedback audio: "Great!" (using good.mp3 for now)
         try {
-          await _playAudio(
-            'success/${wordNameLower}_good.mp3',
-            durationMs: 1500,
-          );
+          await _playAudio('success/good.mp3', durationMs: 500);
         } catch (e) {
-          // If specific audio doesn't exist, use generic feedback
-          print('Word-specific audio not found, using generic feedback');
+          print('Success audio not found');
         }
 
-        // Wait for GOLD animation sequence (3.5s total)
-        await Future.delayed(const Duration(milliseconds: 3500));
+        // Wait for GOLD animation sequence
+        // Star fill (800ms) + audio (600ms) + glow (1500ms) + buffer (100ms) = 3000ms
+        await Future.delayed(const Duration(milliseconds: 3000));
         break;
 
       case RecognitionQuality.green:
-        // GREEN star - Unclear (has S sound but unclear)
+        // GREEN star - starts with same letter
         updatedStars[state.currentWordIndex] = StarType.green;
         emit(
           state.copyWith(
             phase: GamePhase.result,
             stars: updatedStars,
-            feedbackText: 'Unclear! ✓',
-            recognitionQuality: RecognitionQuality.yellow,
+            feedbackText: 'Unclear word!',
+            recognitionQuality: RecognitionQuality.green,
           ),
         );
 
-        // Play feedback audio: "Great!" (same as GOLD per script)
+        // Play feedback audio: "Great!" (using good.mp3 for now)
         try {
-          await _playAudio('fail/good_try.mp3', durationMs: 1000);
+          await _playAudio('success/good.mp3', durationMs: 500);
         } catch (e) {
-          print('Feedback audio not found');
+          print('Success audio not found');
         }
 
-        // Wait for GREEN feedback (1.5s total)
-        await Future.delayed(const Duration(milliseconds: 1500));
+        // Wait for GREEN animation sequence
+        // Star fill (800ms) + audio (600ms) + glow (1200ms) + buffer (100ms) = 2700ms
+        await Future.delayed(const Duration(milliseconds: 2700));
         break;
 
       case RecognitionQuality.blue:
@@ -507,20 +506,21 @@ class SpeechPracticeBloc
           state.copyWith(
             phase: GamePhase.result,
             stars: updatedStars,
-            feedbackText: 'Different Word! ✓',
+            feedbackText: 'Different Word!',
             recognitionQuality: RecognitionQuality.blue,
           ),
         );
 
-        // Play feedback audio: "You tried!"
+        // Play feedback audio: Audio #8 "You tried!" (using good_try.mp3 for now)
         try {
-          await _playAudio('fail/good_try.mp3', durationMs: 1000);
+          await _playAudio('fail/good_try.mp3', durationMs: 800);
         } catch (e) {
           print('Feedback audio not found');
         }
 
-        // Wait for BLUE feedback (1.5s total)
-        await Future.delayed(const Duration(milliseconds: 1500));
+        // Wait for BLUE animation sequence
+        // Star fill (800ms) + audio (600ms) + glow (1000ms) + buffer (100ms) = 2500ms
+        await Future.delayed(const Duration(milliseconds: 2500));
         break;
 
       case RecognitionQuality.none:
@@ -528,8 +528,8 @@ class SpeechPracticeBloc
         break;
     }
 
-    // Check if all words complete (changed from 4 to 2 for 3 words, 0-indexed)
-    if (state.currentWordIndex >= 2) {
+    // Check if all words complete (0-indexed)
+    if (state.currentWordIndex >= state.words.length - 1) {
       emit(state.copyWith(phase: GamePhase.achievement));
     } else {
       // Small delay before moving to next word
@@ -579,9 +579,12 @@ class SpeechPracticeBloc
     PlayWordIntroEvent event,
     Emitter<SpeechPracticeState> emit,
   ) async {
-    // Play word-specific intro audio: "Say [word]!"
-    final wordName = state.currentWord.word.toLowerCase();
-    await _playAudio('word_intros/say_$wordName.mp3', durationMs: 1500);
+    // Play word-specific intro audio (Audio #4, #5, or #6: "Sun!", "Snake!", "Sand!")
+    // Capitalize first letter only (Sun.mp3, Snake.mp3, Sand.mp3)
+    final word = state.currentWord.word;
+    final wordCapitalized =
+        word[0].toUpperCase() + word.substring(1).toLowerCase();
+    await _playAudio('word_intros/$wordCapitalized.mp3', durationMs: 600);
   }
 
   Future<void> _onShowSummary(
@@ -627,12 +630,4 @@ class SpeechPracticeBloc
         break;
     }
   }
-}
-
-// Helper class for speech recognition results
-class _RecognitionResult {
-  final RecognitionQuality quality;
-  final double confidence;
-
-  _RecognitionResult({required this.quality, required this.confidence});
 }

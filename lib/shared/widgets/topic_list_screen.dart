@@ -5,6 +5,8 @@ import '../../features/topic_6_s_detective/models/data.dart';
 import '../../features/topic_6_s_detective/screens/s_detective_screen.dart';
 import '../../features/topic_8_speech_practice/screens/speech_practice_screen.dart';
 import '../../features/topic_8_speech_practice/bloc/speech_practice_bloc.dart';
+import '../../features/topic_8_speech_practice/bloc/STT/STTBloc/sttbloc_bloc.dart';
+import '../../features/topic_8_speech_practice/repositories/stt_repository.dart';
 
 class TopicListScreen extends StatelessWidget {
   const TopicListScreen({super.key});
@@ -179,11 +181,24 @@ class TopicListScreen extends StatelessWidget {
                             icon: Icons.mic,
                             color: const Color(0xFF9C27B0),
                             onTap: () {
+                              // Create repository and blocs for Topic 8
+                              final sttRepository = SttRepository();
+                              final sttBloc = STTBloc(sttRepository);
+
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => BlocProvider(
-                                    create: (context) => SpeechPracticeBloc(),
+                                  builder: (context) => MultiBlocProvider(
+                                    providers: [
+                                      BlocProvider<STTBloc>.value(
+                                        value: sttBloc,
+                                      ),
+                                      BlocProvider<SpeechPracticeBloc>(
+                                        create: (context) => SpeechPracticeBloc(
+                                          sttBloc: sttBloc,
+                                        ),
+                                      ),
+                                    ],
                                     child: const SpeechPracticeScreen(),
                                   ),
                                 ),

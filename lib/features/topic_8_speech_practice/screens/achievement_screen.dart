@@ -24,7 +24,6 @@ class _AchievementScreenState extends State<AchievementScreen>
   late AnimationController _arrowController;
   int _currentZoomIndex = 0;
   bool _showButton = false;
-  bool _showSeeDetailsButton = false;
 
   @override
   void initState() {
@@ -65,15 +64,6 @@ class _AchievementScreenState extends State<AchievementScreen>
 
     _playAchievementAudio();
     _zoomController.forward();
-
-    // Show "See Details" button after 2 seconds
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _showSeeDetailsButton = true;
-        });
-      }
-    });
 
     // Wait for achievement audio to complete before showing main button
     _waitForAchievementAudioCompletion();
@@ -268,7 +258,7 @@ class _AchievementScreenState extends State<AchievementScreen>
                             return Transform.scale(
                               scale: scale,
                               child: Topic8StarRow(
-                                totalStars: 4,
+                                totalStars: state.stars.length,
                                 size: 36,
                                 spacing: 8,
                                 starTypes: state.stars,
@@ -313,31 +303,34 @@ class _AchievementScreenState extends State<AchievementScreen>
 
                       const SizedBox(height: 20),
 
-                      // See Details button (optional) - appears early
-                      if (_showSeeDetailsButton && !state.isListenOnlyMode)
-                        Center(
-                          child: TextButton.icon(
-                            onPressed: _handleSeeDetails,
-                            icon: const Icon(Icons.family_restroom, size: 20),
-                            label: const Text(
-                              'See Details',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                      // See Details button - fixed height, visible from start
+                      if (!state.isListenOnlyMode)
+                        SizedBox(
+                          height: 50,
+                          child: Center(
+                            child: TextButton.icon(
+                              onPressed: _handleSeeDetails,
+                              icon: const Icon(Icons.family_restroom, size: 20),
+                              label: const Text(
+                                'See Details',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF524643),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 12,
-                              ),
-                              backgroundColor: Colors.white.withOpacity(0.9),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                                side: const BorderSide(
-                                  color: Color(0xFFB93A14),
-                                  width: 2,
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFF524643),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 12,
+                                ),
+                                backgroundColor: Colors.white.withOpacity(0.9),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                  side: const BorderSide(
+                                    color: Color(0xFFB93A14),
+                                    width: 2,
+                                  ),
                                 ),
                               ),
                             ),
@@ -346,64 +339,68 @@ class _AchievementScreenState extends State<AchievementScreen>
 
                       const SizedBox(height: 10),
 
-                      // Button to continue (always reserves space, animates in when _showButton is true)
-                      Center(
-                        child: IgnorePointer(
-                          ignoring: !_showButton,
-                          child: AnimatedScale(
-                            scale: _showButton ? 1.0 : 0.0,
-                            duration: const Duration(milliseconds: 800),
-                            curve: Curves.elasticOut,
-                            child: AnimatedOpacity(
-                              opacity: _showButton ? 1.0 : 0.0,
-                              duration: const Duration(milliseconds: 400),
-                              child: GestureDetector(
-                                onTap: _handleButtonPress,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 30,
-                                    vertical: 15,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFF8A65),
-                                    borderRadius: BorderRadius.circular(30),
-                                    // boxShadow: [
-                                    //   BoxShadow(
-                                    //     color: Colors.black.withOpacity(0.2),
-                                    //     blurRadius: 10,
-                                    //     spreadRadius: 2,
-                                    //   ),
-                                    // ],
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text(
-                                        "Let's play a listening game!",
-                                        style: TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.white,
+                      // Button to continue - fixed height to prevent jumping
+                      SizedBox(
+                        height: 90,
+                        child: Center(
+                          child: IgnorePointer(
+                            ignoring: !_showButton,
+                            child: AnimatedScale(
+                              scale: _showButton ? 1.0 : 0.0,
+                              duration: const Duration(milliseconds: 800),
+                              curve: Curves.elasticOut,
+                              child: AnimatedOpacity(
+                                opacity: _showButton ? 1.0 : 0.0,
+                                duration: const Duration(milliseconds: 400),
+                                child: GestureDetector(
+                                  onTap: _handleButtonPress,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 30,
+                                      vertical: 15,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFF8A65),
+                                      borderRadius: BorderRadius.circular(30),
+                                      // boxShadow: [
+                                      //   BoxShadow(
+                                      //     color: Colors.black.withOpacity(0.2),
+                                      //     blurRadius: 10,
+                                      //     spreadRadius: 2,
+                                      //   ),
+                                      // ],
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Text(
+                                          "Let's play a listening game!",
+                                          style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      AnimatedBuilder(
-                                        animation: _arrowController,
-                                        builder: (context, child) {
-                                          return Transform.translate(
-                                            offset: Offset(
-                                              _arrowController.value * 10,
-                                              0,
-                                            ),
-                                            child: const Icon(
-                                              Icons.arrow_forward_ios_outlined,
-                                              color: Colors.white,
-                                              size: 22,
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ],
+                                        const SizedBox(width: 12),
+                                        AnimatedBuilder(
+                                          animation: _arrowController,
+                                          builder: (context, child) {
+                                            return Transform.translate(
+                                              offset: Offset(
+                                                _arrowController.value * 10,
+                                                0,
+                                              ),
+                                              child: const Icon(
+                                                Icons
+                                                    .arrow_forward_ios_outlined,
+                                                color: Colors.white,
+                                                size: 22,
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

@@ -211,13 +211,13 @@ class _OpeningScreenState extends State<OpeningScreen>
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.95),
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.15),
-                            blurRadius: 30,
-                            spreadRadius: 8,
-                          ),
-                        ],
+                        // boxShadow: [
+                        //   BoxShadow(
+                        //     color: Colors.black.withOpacity(0.15),
+                        //     blurRadius: 30,
+                        //     spreadRadius: 8,
+                        //   ),
+                        // ],
                       ),
                       child: Center(
                         child: Column(

@@ -13,7 +13,7 @@ class StarsDisplay extends StatelessWidget {
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(4, (index) {
+      children: List.generate(state.stars.length, (index) {
         final starType = state.stars[index];
         final bool isAnimating =
             index == state.currentWordIndex &&
@@ -44,18 +44,18 @@ class StarsDisplay extends StatelessWidget {
     Gradient gradient;
     switch (starType) {
       case StarType.gold:
-        // Gold gradient (50%+ confidence)
+        // Gold gradient (high confidence or word match)
         gradient = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
             Color(0xFFFFD700), // Gold
-            Color(0xFFFFAA00), // Darker gold/orange
+            Color(0xFFFFAA00), // Darker gold
           ],
         );
         break;
       case StarType.green:
-        // Green gradient (20-49% confidence, has /s/ sound)
+        // Green gradient (starts with same letter)
         gradient = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -73,6 +73,17 @@ class StarsDisplay extends StatelessWidget {
           colors: [
             Color(0xFF42A5F5), // Blue
             Color(0xFF1976D2), // Darker blue
+          ],
+        );
+        break;
+      case StarType.red:
+        // Red gradient (2 silence trials)
+        gradient = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFEF5350), // Red
+            Color(0xFFC62828), // Darker red
           ],
         );
         break;

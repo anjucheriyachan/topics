@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:lottie/lottie.dart';
 import '../bloc/speech_practice_bloc.dart';
 import '../models/speech_practice_event.dart';
 import '../models/speech_practice_state.dart';
 import '../models/word_model.dart';
 import '../widgets/mic_button_with_states.dart';
 import '../widgets/topic_8_star_row.dart';
+import '../widgets/apty_circle_widget.dart';
 import '../../../shared/widgets/topic_list_screen.dart';
 
 class WordReadyScreen extends StatefulWidget {
@@ -75,11 +75,16 @@ class _WordReadyScreenState extends State<WordReadyScreen>
     super.dispose();
   }
 
-
   @override
   Widget build(BuildContext context) {
     final bloc = context.watch<SpeechPracticeBloc>();
     final state = bloc.state;
+
+    // Safety check - don't render if we're beyond the word list
+    if (state.currentWordIndex >= state.words.length) {
+      return const SizedBox.shrink();
+    }
+
     final currentWord = state.currentWord;
 
     // Check if word changed and play intro audio
@@ -109,42 +114,14 @@ class _WordReadyScreenState extends State<WordReadyScreen>
       children: [
         Column(
           children: [
-            // Parent notification banner (shows on retry)
-            if (state.phase == GamePhase.noSound && state.attemptCount == 1)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFC107).withOpacity(0.9),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  '💡 Parent: Say it WITH them!',
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 14 : 16,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF92400e),
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-
-            // Header with back button only
+            // Header with back button and Apty circle
             Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: verticalPadding,
               ),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
                     icon: const Icon(Icons.arrow_back_ios, size: 20),
@@ -160,6 +137,9 @@ class _WordReadyScreenState extends State<WordReadyScreen>
                       );
                     },
                   ),
+
+                  // Apty Circle - Right side of back button
+                  ApTYCircleWidget(state: _getApTYState(state), size: 50),
                 ],
               ),
             ),
@@ -169,57 +149,36 @@ class _WordReadyScreenState extends State<WordReadyScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  // Feedback text
                   Text(
-                    state.phase == GamePhase.result &&
-                            state.feedbackText != null
-                        ? state.feedbackText!
-                        : 'Say ${currentWord.word}!',
+                    _getFeedbackText(state, currentWord),
                     style: TextStyle(
                       fontSize: titleFontSize,
                       fontWeight: FontWeight.bold,
-                      color:
-                          state.phase == GamePhase.result &&
-                              (state.recognitionQuality ==
-                                      RecognitionQuality.yellow ||
-                                  state.recognitionQuality ==
-                                      RecognitionQuality.blue)
-                          ? const Color(
-                              0xFFFFC107,
-                            ) // Yellow/Blue uses warm color
-                          : const Color(0xFFB93A14),
+                      color: _getFeedbackColor(state),
                       letterSpacing: 0.5,
                     ),
+                    textAlign: TextAlign.center,
                   ),
                   SizedBox(height: isSmallScreen ? 20 : 30),
-                  // Word card with celebration overlay
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      _buildWordCard(state, currentWord, isSmallScreen, bloc),
-                      // Celebrations animation overlay for GOLD stars - positioned over card
-                      if (state.phase == GamePhase.result &&
-                          state.recognitionQuality == RecognitionQuality.gold)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: RepaintBoundary(
-                              child: Transform.scale(
-                                scale: 1.5,
-                                child: Lottie.asset(
-                                  'assets/images/celebrations.json',
-                                  repeat: false,
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  // Word card
+                  _buildWordCard(state, currentWord, isSmallScreen, bloc),
 
                   SizedBox(height: isSmallScreen ? 20 : 30),
 
-                  // Star progress display showing earned stars
-                  Topic8StarRow(totalStars: 4, starTypes: state.stars),
+                  // Star progress display showing earned stars - Fixed height to prevent jumping
+                  SizedBox(
+                    height: 60, // Increased height for larger stars
+                    child: Center(
+                      child: Topic8StarRow(
+                        totalStars: state.stars.length,
+                        starTypes: state.stars,
+                        size: 40, // Larger star size
+                        spacing:
+                            0, // No additional spacing - using container width
+                      ),
+                    ),
+                  ),
 
                   // Microphone button
                   _buildMicrophoneButton(state, bloc, isSmallScreen),
@@ -239,6 +198,83 @@ class _WordReadyScreenState extends State<WordReadyScreen>
     );
   }
 
+  // Map game phase to Apty state
+  ApTYState _getApTYState(SpeechPracticeState state) {
+    switch (state.phase) {
+      case GamePhase.wordReady:
+        return ApTYState.neutral; // Smiling, expectant 😊
+      case GamePhase.recording:
+        return ApTYState.listening; // Listening, ear highlighted 👂
+      case GamePhase.soundDetected:
+        return ApTYState.listening; // Still listening 👂
+      case GamePhase.noSound:
+        return state.attemptCount == 1
+            ? ApTYState
+                  .concerned // First failure: concerned 😟
+            : ApTYState.beckoning; // Retry: encouraging gesture 💪
+      case GamePhase.processing:
+        return ApTYState.thinking; // Processing 🤔
+      case GamePhase.result:
+        switch (state.recognitionQuality) {
+          case RecognitionQuality.gold:
+            return ApTYState.excited; // Jumping, clapping 🎉
+          case RecognitionQuality.green:
+            return ApTYState.encouraging; // Thumbs up 👍
+          case RecognitionQuality.blue:
+            return ApTYState.teaching; // Pointing, teaching 👉
+          case RecognitionQuality.none:
+            return ApTYState.neutral;
+        }
+      case GamePhase.listenMode:
+        return ApTYState.headphones; // Listen mode 🎧
+      default:
+        return ApTYState.neutral;
+    }
+  }
+
+  // Helper method to get feedback text based on state
+  String _getFeedbackText(SpeechPracticeState state, WordModel currentWord) {
+    // Show custom feedback if in result phase
+    if (state.phase == GamePhase.result && state.feedbackText != null) {
+      return state.feedbackText!;
+    }
+
+    // Show retry message if no sound detected on first attempt
+    if (state.phase == GamePhase.noSound) {
+      if (state.attemptCount == 1) {
+        return 'Try again! 💪';
+      } else {
+        // Second attempt failed - activity will be skipped
+        return 'Let\'s listen together!';
+      }
+    }
+
+    // Show processing message
+    if (state.phase == GamePhase.processing) {
+      return 'Checking...';
+    }
+
+    // Default: prompt to say the word
+    return 'Say ${currentWord.word}!';
+  }
+
+  // Helper method to get feedback text color
+  Color _getFeedbackColor(SpeechPracticeState state) {
+    if (state.phase == GamePhase.result) {
+      switch (state.recognitionQuality) {
+        case RecognitionQuality.gold:
+          return const Color(0xFFB93A14); // Gold
+        case RecognitionQuality.green:
+          return const Color(0xFF4CAF50); // Green
+        case RecognitionQuality.blue:
+          return const Color(0xFF42A5F5); // Blue
+        case RecognitionQuality.none:
+          return const Color(0xFFB93A14); // Default brown
+      }
+    }
+    return const Color(0xFFB93A14); // Default brown
+  }
+
   Widget _buildWordCard(
     SpeechPracticeState state,
     WordModel currentWord,
@@ -249,45 +285,50 @@ class _WordReadyScreenState extends State<WordReadyScreen>
     BoxDecoration decoration = BoxDecoration(
       color: Colors.white.withOpacity(0.95),
       borderRadius: BorderRadius.circular(24),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withOpacity(0.08),
-          blurRadius: 12,
-          spreadRadius: 2,
-        ),
-      ],
+      // boxShadow: [
+      //   BoxShadow(
+      //     color: Colors.black.withOpacity(0.08),
+      //     blurRadius: 12,
+      //     spreadRadius: 2,
+      //   ),
+      // ],
     );
 
-    // Add glow effect for gold recognition (sparkles)
+    // Add glow effect for gold recognition
     if (state.recognitionQuality == RecognitionQuality.gold) {
       decoration = BoxDecoration(
         color: Colors.white.withOpacity(0.95),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFFD700).withOpacity(0.7),
-            blurRadius: 30,
-            spreadRadius: 10,
-          ),
-          BoxShadow(
-            color: const Color(0xFFFFAA00).withOpacity(0.5),
-            blurRadius: 20,
-            spreadRadius: 5,
-          ),
-        ],
+        // boxShadow: [
+        //   BoxShadow(
+        //     color: const Color(0xFFFFD700).withOpacity(0.5),
+        //     blurRadius: 25,
+        //     spreadRadius: 6,
+        //   ),
+        //   BoxShadow(
+        //     color: const Color(0xFFFFAA00).withOpacity(0.4),
+        //     blurRadius: 18,
+        //     spreadRadius: 4,
+        //   ),
+        // ],
       );
-    } else if (state.recognitionQuality == RecognitionQuality.yellow) {
-      // Gentle glow for yellow stars
+    } else if (state.recognitionQuality == RecognitionQuality.green) {
+      // Gentle glow for green stars
       decoration = BoxDecoration(
         color: Colors.white.withOpacity(0.95),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFFC107).withOpacity(0.4),
-            blurRadius: 20,
-            spreadRadius: 5,
-          ),
-        ],
+        // boxShadow: [
+        //   BoxShadow(
+        //     color: const Color(0xFF4CAF50).withOpacity(0.4),
+        //     blurRadius: 20,
+        //     spreadRadius: 5,
+        //   ),
+        //   BoxShadow(
+        //     color: const Color(0xFF388E3C).withOpacity(0.3),
+        //     blurRadius: 15,
+        //     spreadRadius: 3,
+        //   ),
+        // ],
       );
     } else if (state.recognitionQuality == RecognitionQuality.blue) {
       // Highlight with blue glow for blue stars (teaching mode)
@@ -295,13 +336,13 @@ class _WordReadyScreenState extends State<WordReadyScreen>
         color: Colors.white.withOpacity(0.95),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: const Color(0xFF42A5F5), width: 3),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF42A5F5).withOpacity(0.4),
-            blurRadius: 20,
-            spreadRadius: 5,
-          ),
-        ],
+        // boxShadow: [
+        //   BoxShadow(
+        //     color: const Color(0xFF42A5F5).withOpacity(0.4),
+        //     blurRadius: 20,
+        //     spreadRadius: 5,
+        //   ),
+        // ],
       );
     }
 
@@ -409,9 +450,50 @@ class _WordReadyScreenState extends State<WordReadyScreen>
   Widget _buildStatusWidget(SpeechPracticeState state, bool isSmallScreen) {
     // Fixed height container to prevent shaking
     // Recording phase needs more height for waves + text
+    // NoSound retry needs extra height for parent notification
+    // Show parent notification banner during retry (attemptCount == 1 and not yet recording 2nd time)
+    final showParentNotification =
+        state.attemptCount == 1 &&
+        state.phase != GamePhase.recording &&
+        state.phase != GamePhase.soundDetected &&
+        state.phase != GamePhase.processing &&
+        state.phase != GamePhase.result;
+
     final statusHeight = state.phase == GamePhase.recording
         ? (isSmallScreen ? 78.0 : 86.0)
         : (isSmallScreen ? 36.0 : 40.0);
+
+    // Use flexible height when parent notification is showing
+    if (showParentNotification) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(child: _buildStatusContent(state, isSmallScreen)),
+          // Parent notification banner (shows after 1st silence until 2nd recording starts)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFC107).withOpacity(0.9),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '💡 Parent: Say it with them!',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 13 : 15,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF92400e),
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // Fixed height for other states
     return SizedBox(
       height: statusHeight,
       child: Center(child: _buildStatusContent(state, isSmallScreen)),

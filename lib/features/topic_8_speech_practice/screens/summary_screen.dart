@@ -78,25 +78,29 @@ class _SummaryScreenState extends State<SummaryScreen> {
                   final starType = state.stars[index];
                   final word = state.words[index].word;
 
-                  // Get star icon and status text based on type
-                  String starIcon;
+                  // Get star color and status text based on type
+                  Color starColor;
                   String statusText;
 
                   switch (starType) {
                     case StarType.gold:
-                      starIcon = '⭐';
-                      statusText = 'Recognized!';
+                      starColor = const Color(0xFFFFD700); // Gold
+                      statusText = 'Perfect!';
                       break;
                     case StarType.green:
-                      starIcon = '🟢';
-                      statusText = 'Unclear Word';
+                      starColor = const Color(0xFF4CAF50); // Green
+                      statusText = 'Unclear word!';
                       break;
                     case StarType.blue:
-                      starIcon = '🔵';
+                      starColor = const Color(0xFF42A5F5); // Blue
                       statusText = 'Different Word';
                       break;
+                    case StarType.red:
+                      starColor = const Color(0xFFEF5350); // Red
+                      statusText = 'No Sound Detected';
+                      break;
                     case StarType.empty:
-                      starIcon = '☆';
+                      starColor = const Color(0xFFBDBDBD); // Gray
                       statusText = 'Unattempted';
                       break;
                   }
@@ -105,7 +109,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                     padding: const EdgeInsets.only(bottom: 16),
                     child: Row(
                       children: [
-                        // Star icon (tappable)
+                        // Star icon (tappable, colored)
                         GestureDetector(
                           onTap: () {
                             setState(() {
@@ -114,9 +118,12 @@ class _SummaryScreenState extends State<SummaryScreen> {
                           },
                           child: Container(
                             padding: const EdgeInsets.all(4),
-                            child: Text(
-                              starIcon,
-                              style: const TextStyle(fontSize: 24),
+                            child: Icon(
+                              starType == StarType.empty
+                                  ? Icons.star_border
+                                  : Icons.star,
+                              color: starColor,
+                              size: 32,
                             ),
                           ),
                         ),
@@ -366,11 +373,12 @@ class _SummaryScreenState extends State<SummaryScreen> {
   }
 
   Widget _buildPracticeAtHomeSection(SpeechPracticeState state) {
-    // Get all words with non-gold stars (yellow or blue)
+    // Get all words with non-gold stars (green, blue, or red)
     final practiceWords = <String>[];
     for (int i = 0; i < state.stars.length; i++) {
       if (state.stars[i] == StarType.green ||
-          state.stars[i] == StarType.blue) {
+          state.stars[i] == StarType.blue ||
+          state.stars[i] == StarType.red) {
         practiceWords.add(state.words[i].word);
       }
     }
